@@ -1,8 +1,11 @@
 #!/usr/bin/env python3
 
 import argparse
+import errno
+import os
 from dataclasses import dataclass
-from typing import Callable, cast
+import sys
+from typing import Callable, Literal, cast
 
 
 @dataclass
@@ -10,8 +13,37 @@ class Args(argparse.Namespace):
     func: Callable[[Args], None]
 
 
-def import_media(args: Args):
-    print("hi")
+@dataclass
+class ImportArgs(argparse.Namespace):
+    library_type: Literal["movies", "shows"]
+    library: str
+    path: str
+
+
+def validate_or_exit(args: ImportArgs) -> None:
+    exit_code = 0
+
+    if not os.path.isdir(args.library):
+        print("The library path is not a directory", file=sys.stderr)
+        exit_code = errno.EINVAL
+
+    if not os.path.exists(args.path):
+        print("The media path does not exist", file=sys.stderr)
+        exit_code = errno.ENOENT
+
+    if exit_code:
+        exit(exit_code)
+
+
+def import_movies(args: ImportArgs):
+    print(args)
+
+
+def import_media(args: ImportArgs):
+    validate_or_exit(args)
+
+    if args.library_type == "movies":
+        import_movies(args)
 
 
 def parse_args() -> Args:
@@ -23,16 +55,17 @@ def parse_args() -> Args:
     import_parser = subparsers.add_parser(
         "import", help="Import media to a Jellyfin library")
 
+    _ = import_parser.add_argument("library_type",
+                                   choices=["movies", "shows"],
+                                   help="the type of library used")
+
     _ = import_parser.add_argument("path",
-                                   help="Path to the media file or directory")
+                                   help="path to the media file or directory")
 
     _ = import_parser.add_argument("-l",
                                    "--library",
-                                   help="Path to the Jellyfin library")
-
-    _ = import_parser.add_argument("-t",
-                                   "--library-type",
-                                   help="The type of selected Jellyfin library")
+                                   required=True,
+                                   help="path to the Jellyfin library")
 
     import_parser.set_defaults(func=import_media)
 
