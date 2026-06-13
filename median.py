@@ -75,7 +75,9 @@ class MovieDataFromFilename:
                 title = start.replace('_', ' ')
 
         res = re.search(r"\d{4}(p|i)", rest, re.IGNORECASE)
-        if res: res = res.group()
+        if res:
+            rest = rest[:res.start()] + rest[res.end():]
+            res = res.group()
 
         T = TypeVar("T", bound=str)
 
@@ -86,6 +88,7 @@ class MovieDataFromFilename:
                                                     ("AVC", "h264")]
         codec = re.search(regs(codec_regs), rest, re.IGNORECASE)
         if codec:
+            rest = rest[:codec.start()] + rest[codec.end():]
             codec = cast(MovieCodec, codec.lastgroup)
 
         sep = r"[\s\-_\.]?"
@@ -97,6 +100,7 @@ class MovieDataFromFilename:
                                        ("DVDRip", f"dvd{sep}rip")]
         qual = re.search(regs(qual_regs), rest, re.IGNORECASE)
         if qual:
+            rest = rest[:qual.start()] + rest[qual.end():]
             qual = cast(MovieQuality, qual.lastgroup)
 
         return MovieDataFromFilename(filename, basename, ext, title, year, rest,
