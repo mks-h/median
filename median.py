@@ -4,8 +4,9 @@ import argparse
 import errno
 import os
 from dataclasses import dataclass
+import re
 import sys
-from typing import Callable, Literal, cast
+from typing import Callable, Literal, TypeVar, cast
 
 
 @dataclass
@@ -35,8 +36,70 @@ def validate_or_exit(args: ImportArgs) -> None:
         exit(exit_code)
 
 
+MovieQuality = Literal["BDRemux", "BDRip", "WEBDL", "WEBRip", "DVDRip"]
+MovieCodec = Literal["HEVC", "AVC"]
+
+
+@dataclass
+class MovieDataFromFilename:
+    filename: str
+    basename: str
+    extension: str
+    title: str | None = None
+    year: str | None = None
+    rest: str | None = None
+    resolution: str | None = None
+    quality: MovieQuality | None = None
+    codec: MovieCodec | None = None
+
+    @staticmethod
+    def from_filename(filename: str) -> MovieDataFromFilename:
+        basename, ext = os.path.splitext(filename)
+
+        regex = \
+    r"(?P<START>.*)[\s\.\_\-][\(]?(?P<YEAR>(?:18|19|20)\d{2})[\)]?[\s\.\_\-](?P<REST>.*)"
+
+        m = re.match(str(regex), basename)
+        if not m:
+            return MovieDataFromFilename(filename, basename, ext)
+
+        start = m.group("START")
+        year = m.group("YEAR")
+        rest = m.group("REST")
+
+        res = re.search(r"\d{4}(p|i)", rest, re.IGNORECASE)
+        if res: res = res.group()
+
+        T = TypeVar("T", bound=str)
+
+        def regs(regs: list[tuple[T, str]]) -> str:
+            return "|".join("(?P<%s>%s)" % pair for pair in regs)
+
+        codec_regs: list[tuple[MovieCodec, str]] = [("HEVC", f"hevc|[hx]265"),
+                                                    ("AVC", "h264")]
+        codec = re.search(regs(codec_regs), rest, re.IGNORECASE)
+        if codec:
+            codec = cast(MovieCodec, codec.lastgroup)
+
+        sep = r"[\s\-_\.]?"
+        qual_regs: list[tuple[MovieQuality,
+                              str]] = [("BDRemux", f"bd{sep}remux"),
+                                       ("BDRip", f"bd{sep}rip"),
+                                       ("WEBDL", f"web{sep}dl"),
+                                       ("WEBRip", f"web{sep}rip"),
+                                       ("DVDRip", f"dvd{sep}rip")]
+        qual = re.search(regs(qual_regs), rest, re.IGNORECASE)
+        if qual:
+            qual = cast(MovieQuality, qual.lastgroup)
+
+        return MovieDataFromFilename(filename, basename, ext, start, year, rest,
+                                     res, qual, codec)
+
+
 def import_movies(args: ImportArgs):
-    print(args)
+    movie_filename = os.path.basename(args.path)
+    movie_data = MovieDataFromFilename.from_filename(movie_filename)
+    print(movie_data)
 
 
 def import_media(args: ImportArgs):
