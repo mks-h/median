@@ -67,6 +67,13 @@ class MovieDataFromFilename:
         year = m.group("YEAR")
         rest = m.group("REST")
 
+        title = start
+        if not ' ' in start:
+            if '.' in start:
+                title = start.replace('.', ' ')
+            elif '_' in start:
+                title = start.replace('_', ' ')
+
         res = re.search(r"\d{4}(p|i)", rest, re.IGNORECASE)
         if res: res = res.group()
 
@@ -92,7 +99,7 @@ class MovieDataFromFilename:
         if qual:
             qual = cast(MovieQuality, qual.lastgroup)
 
-        return MovieDataFromFilename(filename, basename, ext, start, year, rest,
+        return MovieDataFromFilename(filename, basename, ext, title, year, rest,
                                      res, qual, codec)
 
 
