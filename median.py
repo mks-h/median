@@ -47,10 +47,10 @@ class MovieDataFromFilename:
     extension: str
     title: str | None = None
     year: str | None = None
-    rest: str | None = None
     resolution: str | None = None
     quality: MovieQuality | None = None
     codec: MovieCodec | None = None
+    rest: str | None = None
 
     @staticmethod
     def from_filename(filename: str) -> MovieDataFromFilename:
@@ -103,8 +103,9 @@ class MovieDataFromFilename:
             rest = rest[:qual.start()] + rest[qual.end():]
             qual = cast(MovieQuality, qual.lastgroup)
 
-        return MovieDataFromFilename(filename, basename, ext, title, year, rest,
-                                     res, qual, codec)
+        return MovieDataFromFilename(filename, basename, ext, title, year, res,
+                                     qual, codec,
+                                     rest if rest.strip() != "" else None)
 
 
 def import_movies(args: ImportArgs):
