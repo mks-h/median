@@ -6,6 +6,7 @@ import os
 from dataclasses import dataclass
 from pathlib import Path
 import re
+from subprocess import run
 import sys
 from typing import Callable, Literal, TypeVar, cast
 
@@ -39,6 +40,31 @@ def validate_or_exit(args: ImportArgs) -> None:
 
 MovieQuality = Literal["BDRemux", "BDRip", "WEBDL", "WEBRip", "DVDRip"]
 MovieCodec = Literal["HEVC", "AVC"]
+MovieCodecs: list[MovieCodec] = ["HEVC", "AVC"]
+MovieScanType = Literal["Progressive", "Interlaced"]
+MovieScanTypes: list[MovieScanType] = ["Progressive", "Interlaced"]
+
+
+@dataclass
+class MovieDataFromMediainfo:
+    codec: MovieCodec | None
+    resolution: tuple[int, int]
+    scan_type: MovieScanType | None
+
+    @staticmethod
+    def from_path(path: Path) -> MovieDataFromMediainfo:
+        p = run([
+            "mediainfo",\
+        r"--Inform=Video;%Format%\n%Width%\n%Height%\n%ScanType%",
+            path.absolute()
+        ], capture_output=True, text=True)
+
+        format, width, height, scan = str(p.stdout).splitlines()
+
+        return MovieDataFromMediainfo(
+            codec=format if format in MovieCodecs else None,
+            resolution=(int(width), int(height)),
+            scan_type=scan if scan in MovieScanTypes else None)
 
 
 @dataclass
@@ -112,7 +138,9 @@ class MovieDataFromFilename:
 def import_movies(args: ImportArgs):
     movie_filename = Path(args.path).name
     movie_data = MovieDataFromFilename.from_filename(movie_filename)
+    movie_mediainfo = MovieDataFromMediainfo.from_path(Path(args.path))
     print(movie_data)
+    print(movie_mediainfo)
 
 
 def import_media(args: ImportArgs):
