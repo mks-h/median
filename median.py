@@ -4,6 +4,7 @@ import argparse
 import errno
 import os
 from dataclasses import dataclass
+from pathlib import Path
 import re
 import sys
 from typing import Callable, Literal, TypeVar, cast
@@ -24,11 +25,11 @@ class ImportArgs(argparse.Namespace):
 def validate_or_exit(args: ImportArgs) -> None:
     exit_code = 0
 
-    if not os.path.isdir(args.library):
+    if not Path(args.library).is_dir():
         print("The library path is not a directory", file=sys.stderr)
-        exit_code = errno.EINVAL
+        exit_code = errno.ENOTDIR
 
-    if not os.path.exists(args.path):
+    if not Path(args.path).exists():
         print("The media path does not exist", file=sys.stderr)
         exit_code = errno.ENOENT
 
@@ -109,7 +110,7 @@ class MovieDataFromFilename:
 
 
 def import_movies(args: ImportArgs):
-    movie_filename = os.path.basename(args.path)
+    movie_filename = Path(args.path).name
     movie_data = MovieDataFromFilename.from_filename(movie_filename)
     print(movie_data)
 
