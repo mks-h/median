@@ -135,12 +135,31 @@ class MovieDataFromFilename:
                                      rest if rest.strip() != "" else None)
 
 
+def make_dir(library_path: Path, movie_path: Path,
+             movie_data: MovieDataFromFilename):
+    if not movie_data.title:
+        movie = movie_data.basename
+    else:
+        movie = movie_data.title
+
+    if movie_data.year:
+        movie += " (" + movie_data.year + ")"
+
+    lib_movie_dir = Path(library_path, movie)
+    lib_movie_file = Path(lib_movie_dir, f"{movie}{movie_data.extension}")
+
+    lib_movie_dir.mkdir(exist_ok=True)
+    if not lib_movie_file.exists(): lib_movie_file.symlink_to(movie_path)
+
+
 def import_movies(args: ImportArgs):
-    movie_filename = Path(args.path).name
-    movie_data = MovieDataFromFilename.from_filename(movie_filename)
+    movie_path = Path(args.path)
+    movie_data = MovieDataFromFilename.from_filename(movie_path.name)
     movie_mediainfo = MovieDataFromMediainfo.from_path(Path(args.path))
     print(movie_data)
     print(movie_mediainfo)
+
+    make_dir(Path(args.library), movie_path, movie_data)
 
 
 def import_media(args: ImportArgs):
