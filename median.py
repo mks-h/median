@@ -74,7 +74,7 @@ class MovieDataFromFilename:
             elif '_' in start:
                 title = start.replace('_', ' ')
 
-        res = re.search(r"\d{4}(p|i)", rest, re.IGNORECASE)
+        res = re.search(r"\d{3,4}(p|i)?", rest, re.IGNORECASE)
         if res:
             rest = rest[:res.start()] + rest[res.end():]
             res = res.group()
