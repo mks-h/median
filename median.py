@@ -114,7 +114,6 @@ class MovieDataFromFilename:
     resolution: str | None = None
     quality: MovieQuality | None = None
     codec: MovieCodec | None = None
-    rest: str | None = None
 
     @staticmethod
     def from_filename(filename: str) -> MovieDataFromFilename:
@@ -174,8 +173,7 @@ class MovieDataFromFilename:
                                      year=int(year) if year else None,
                                      resolution=res,
                                      quality=qual,
-                                     codec=codec,
-                                     rest=rest if rest.strip() != "" else None)
+                                     codec=codec)
 
 
 def unlink_movie_variants(original_file: Path, movie_dir: Path):
