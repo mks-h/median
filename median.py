@@ -52,12 +52,15 @@ class MovieDataFromMediainfo:
     scan_type: MovieScanType | None
 
     @staticmethod
-    def from_path(path: Path) -> MovieDataFromMediainfo:
-        p = run([
-            "mediainfo",\
-        r"--Inform=Video;%Format%\n%Width%\n%Height%\n%ScanType%",
-            path.absolute()
-        ], capture_output=True, text=True)
+    def from_path(path: Path) -> MovieDataFromMediainfo | None:
+        try:
+            p = run([
+                "mediainfo",\
+            r"--Inform=Video;%Format%\n%Width%\n%Height%\n%ScanType%",
+                path.absolute()
+            ], capture_output=True, text=True)
+        except:
+            return None
 
         format, width, height, scan = str(p.stdout).splitlines()
 
@@ -163,7 +166,7 @@ def link_movie(original_file: Path, library_path: Path, movie_dir: Path,
 
 def construct_import_paths(
         movie_data: MovieDataFromFilename,
-        movie_mediainfo: MovieDataFromMediainfo) -> tuple[Path, Path]:
+        movie_mediainfo: MovieDataFromMediainfo | None) -> tuple[Path, Path]:
     if not movie_data.title:
         movie_dir = movie_data.basename
     else:
@@ -177,9 +180,8 @@ def construct_import_paths(
     qual = movie_data.quality
     if qual: movie_attrs.append(qual)
 
-    height = str(movie_mediainfo.resolution[1]) \
-                            if movie_mediainfo.resolution else None
-    if height:
+    if movie_mediainfo:
+        height = str(movie_mediainfo.resolution[1])
         match movie_mediainfo.scan_type:
             case "Progressive":
                 height += "p"
@@ -188,7 +190,9 @@ def construct_import_paths(
             case _:
                 if movie_mediainfo.codec == "HEVC": height += "p"
 
-    if height: movie_attrs.append(height)
+        movie_attrs.append(height)
+    elif movie_data.resolution:
+        movie_attrs.append(movie_data.resolution)
 
     movie_file = \
         movie_dir + " - " + " ".join(movie_attrs) + movie_data.extension
