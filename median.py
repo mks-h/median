@@ -17,25 +17,59 @@ class Args(argparse.Namespace):
 
 
 @dataclass
-class ImportArgs(argparse.Namespace):
+class ImportCmd:
     library_type: Literal["movies", "shows"]
-    library: str
-    path: str
+    library_path: Path
+    content_paths: list[Path]
 
+    @staticmethod
+    def from_args(args: argparse.Namespace) -> ImportCmd:
+        return ImportCmd(
+            library_type=args.library_type,  # pyright: ignore[reportAny]
+            library_path=Path(args.library),  # pyright: ignore[reportAny]
+            content_paths=list(map(Path,
+                                   args.path)))  # pyright: ignore[reportAny]
 
-def validate_or_exit(args: ImportArgs) -> None:
-    exit_code = 0
+    def validate_paths_or_exit(self) -> None:
+        exit_code = 0
 
-    if not Path(args.library).is_dir():
-        print("The library path is not a directory", file=sys.stderr)
-        exit_code = errno.ENOTDIR
+        if not self.library_path.is_dir():
+            print("The library path is not a directory", file=sys.stderr)
+            exit_code = errno.ENOTDIR
 
-    if not Path(args.path).exists():
-        print("The media path does not exist", file=sys.stderr)
-        exit_code = errno.ENOENT
+        for path in self.content_paths:
+            if not path.exists():
+                print("Media path %s does not exist" % path, file=sys.stderr)
+                exit_code = errno.ENOENT
 
-    if exit_code:
-        exit(exit_code)
+        if exit_code:
+            exit(exit_code)
+
+    def link_movie(self, original_file: Path, movie_dir: Path,
+                   movie_file: Path):
+        library_path = self.library_path.absolute()
+        movie_dir = library_path.joinpath(movie_dir)
+        movie_file = movie_dir.joinpath(movie_file)
+        original_file = original_file.absolute()
+
+        movie_dir.mkdir(exist_ok=True)
+        unlink_movie_variants(original_file, movie_dir)
+        if not movie_file.exists(): movie_file.symlink_to(original_file)
+
+    def import_movies(self):
+        for path in self.content_paths:
+            movie_data = MovieDataFromFilename.from_filename(path.name)
+            movie_mediainfo = MovieDataFromMediainfo.from_path(path)
+            print(movie_data)
+            print(movie_mediainfo)
+
+            movie_dir, movie_file = construct_import_paths(
+                movie_data, movie_mediainfo)
+            self.link_movie(path, movie_dir, movie_file)
+
+    def run(self):
+        if self.library_type == "movies":
+            self.import_movies()
 
 
 MovieQuality = Literal["BDRemux", "BDRip", "WEBDL", "WEBRip", "DVDRip"]
@@ -152,18 +186,6 @@ def unlink_movie_variants(original_file: Path, movie_dir: Path):
         file.unlink()
 
 
-def link_movie(original_file: Path, library_path: Path, movie_dir: Path,
-               movie_file: Path):
-    library_path = library_path.absolute()
-    movie_dir = library_path.joinpath(movie_dir)
-    movie_file = movie_dir.joinpath(movie_file)
-    original_file = original_file.absolute()
-
-    movie_dir.mkdir(exist_ok=True)
-    unlink_movie_variants(original_file, movie_dir)
-    if not movie_file.exists(): movie_file.symlink_to(original_file)
-
-
 def construct_import_paths(
         movie_data: MovieDataFromFilename,
         movie_mediainfo: MovieDataFromMediainfo | None) -> tuple[Path, Path]:
@@ -200,22 +222,10 @@ def construct_import_paths(
     return (Path(movie_dir), Path(movie_file))
 
 
-def import_movies(args: ImportArgs):
-    movie_path = Path(args.path)
-    movie_data = MovieDataFromFilename.from_filename(movie_path.name)
-    movie_mediainfo = MovieDataFromMediainfo.from_path(Path(args.path))
-    print(movie_data)
-    print(movie_mediainfo)
-
-    movie_dir, movie_file = construct_import_paths(movie_data, movie_mediainfo)
-    link_movie(movie_path, Path(args.library), movie_dir, movie_file)
-
-
-def import_media(args: ImportArgs):
-    validate_or_exit(args)
-
-    if args.library_type == "movies":
-        import_movies(args)
+def import_cmd(args: argparse.Namespace):
+    cmd = ImportCmd.from_args(args)
+    cmd.validate_paths_or_exit()
+    cmd.run()
 
 
 def parse_args() -> Args:
@@ -232,6 +242,7 @@ def parse_args() -> Args:
                                    help="the type of library used")
 
     _ = import_parser.add_argument("path",
+                                   nargs="*",
                                    help="path to the media file or directory")
 
     _ = import_parser.add_argument("-l",
@@ -239,7 +250,7 @@ def parse_args() -> Args:
                                    required=True,
                                    help="path to the Jellyfin library")
 
-    import_parser.set_defaults(func=import_media)
+    import_parser.set_defaults(func=import_cmd)
 
     return cast(Args, parser.parse_args())
 
