@@ -141,9 +141,29 @@ class MovieDataFromFilename:
                                      rest=rest if rest.strip() != "" else None)
 
 
-def make_dir(library_path: Path, movie_path: Path,
-             movie_data: MovieDataFromFilename,
-             movie_mediainfo: MovieDataFromMediainfo):
+def unlink_movie_variants(original_file: Path, movie_dir: Path):
+    links = [v for v in movie_dir.iterdir() if v.is_symlink() and v.is_file()]
+    files_to_unlink = filter(lambda v: v.readlink().absolute() == original_file,
+                             links)
+    for file in files_to_unlink:
+        file.unlink()
+
+
+def link_movie(original_file: Path, library_path: Path, movie_dir: Path,
+               movie_file: Path):
+    library_path = library_path.absolute()
+    movie_dir = library_path.joinpath(movie_dir)
+    movie_file = movie_dir.joinpath(movie_file)
+    original_file = original_file.absolute()
+
+    movie_dir.mkdir(exist_ok=True)
+    unlink_movie_variants(original_file, movie_dir)
+    if not movie_file.exists(): movie_file.symlink_to(original_file)
+
+
+def construct_import_paths(
+        movie_data: MovieDataFromFilename,
+        movie_mediainfo: MovieDataFromMediainfo) -> tuple[Path, Path]:
     if not movie_data.title:
         movie_dir = movie_data.basename
     else:
@@ -173,11 +193,7 @@ def make_dir(library_path: Path, movie_path: Path,
     movie_file = \
         movie_dir + " - " + " ".join(movie_attrs) + movie_data.extension
 
-    lib_movie_dir = Path(library_path, movie_dir)
-    lib_movie_file = Path(lib_movie_dir, movie_file)
-
-    lib_movie_dir.mkdir(exist_ok=True)
-    if not lib_movie_file.exists(): lib_movie_file.symlink_to(movie_path)
+    return (Path(movie_dir), Path(movie_file))
 
 
 def import_movies(args: ImportArgs):
@@ -187,7 +203,8 @@ def import_movies(args: ImportArgs):
     print(movie_data)
     print(movie_mediainfo)
 
-    make_dir(Path(args.library), movie_path, movie_data, movie_mediainfo)
+    movie_dir, movie_file = construct_import_paths(movie_data, movie_mediainfo)
+    link_movie(movie_path, Path(args.library), movie_dir, movie_file)
 
 
 def import_media(args: ImportArgs):
