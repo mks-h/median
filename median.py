@@ -73,7 +73,7 @@ class MovieDataFromFilename:
     basename: str
     extension: str
     title: str | None = None
-    year: str | None = None
+    year: int | None = None
     resolution: str | None = None
     quality: MovieQuality | None = None
     codec: MovieCodec | None = None
@@ -130,23 +130,51 @@ class MovieDataFromFilename:
             rest = rest[:qual.start()] + rest[qual.end():]
             qual = cast(MovieQuality, qual.lastgroup)
 
-        return MovieDataFromFilename(filename, basename, ext, title, year, res,
-                                     qual, codec,
-                                     rest if rest.strip() != "" else None)
+        return MovieDataFromFilename(filename=filename,
+                                     basename=basename,
+                                     extension=ext,
+                                     title=title,
+                                     year=int(year) if year else None,
+                                     resolution=res,
+                                     quality=qual,
+                                     codec=codec,
+                                     rest=rest if rest.strip() != "" else None)
 
 
 def make_dir(library_path: Path, movie_path: Path,
-             movie_data: MovieDataFromFilename):
+             movie_data: MovieDataFromFilename,
+             movie_mediainfo: MovieDataFromMediainfo):
     if not movie_data.title:
-        movie = movie_data.basename
+        movie_dir = movie_data.basename
     else:
-        movie = movie_data.title
+        movie_dir = movie_data.title
 
     if movie_data.year:
-        movie += " (" + movie_data.year + ")"
+        movie_dir += " (%s)" % movie_data.year
 
-    lib_movie_dir = Path(library_path, movie)
-    lib_movie_file = Path(lib_movie_dir, f"{movie}{movie_data.extension}")
+    movie_attrs: list[str] = []
+
+    qual = movie_data.quality
+    if qual: movie_attrs.append(qual)
+
+    height = str(movie_mediainfo.resolution[1]) \
+                            if movie_mediainfo.resolution else None
+    if height:
+        match movie_mediainfo.scan_type:
+            case "Progressive":
+                height += "p"
+            case "Interlaced":
+                height += "i"
+            case _:
+                if movie_mediainfo.codec == "HEVC": height += "p"
+
+    if height: movie_attrs.append(height)
+
+    movie_file = \
+        movie_dir + " - " + " ".join(movie_attrs) + movie_data.extension
+
+    lib_movie_dir = Path(library_path, movie_dir)
+    lib_movie_file = Path(lib_movie_dir, movie_file)
 
     lib_movie_dir.mkdir(exist_ok=True)
     if not lib_movie_file.exists(): lib_movie_file.symlink_to(movie_path)
@@ -159,7 +187,7 @@ def import_movies(args: ImportArgs):
     print(movie_data)
     print(movie_mediainfo)
 
-    make_dir(Path(args.library), movie_path, movie_data)
+    make_dir(Path(args.library), movie_path, movie_data, movie_mediainfo)
 
 
 def import_media(args: ImportArgs):
