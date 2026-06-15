@@ -2,6 +2,7 @@
 from dataclasses import dataclass
 from itertools import permutations, product
 from pathlib import Path
+from typing import override
 import unittest
 from median import MovieDataFromFilename, MovieQuality
 
@@ -119,15 +120,22 @@ class TestFilenameParsing(unittest.TestCase):
     maxDiff: int | None = None
 
     def test_generated_tests(self):
-        i = 0
         for filename, expected in generate_tests():
-            i += 1
             with self.subTest(filename=filename, expected=expected):
                 actual = MovieDataFromFilename.from_filename(filename)
                 self.assertEqual(actual, expected)
 
-        print("TOTAL", i)
+
+class NumbersTestResult(unittest.TextTestResult):
+    testsRun: int
+
+    @override
+    def addSubTest(self, test: unittest.TestCase, subtest: unittest.TestCase,
+                   err):  # pyright: ignore[reportMissingParameterType]
+        super(NumbersTestResult, self).addSubTest(test, subtest, err)
+        self.testsRun += 1
 
 
 if __name__ == "__main__":
-    _ = unittest.main()
+    _ = unittest.main(testRunner=unittest.TextTestRunner(
+        resultclass=NumbersTestResult))  # pyright: ignore[reportArgumentType]
