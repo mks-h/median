@@ -136,7 +136,7 @@ class TestFilenameParsing(unittest.TestCase):
         for filename, expected in generate_tests():
             with self.subTest(filename=filename, expected=expected):
                 actual = MovieDataFromFilename.from_filename(filename)
-                self.assertEqual(actual, expected)
+                self.assertEqual(actual.__dict__, expected.__dict__)
 
 
 class NumbersTestResult(unittest.TextTestResult):
