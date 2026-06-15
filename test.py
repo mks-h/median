@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-from dataclasses import dataclass
+from dataclasses import dataclass, replace as dc_replace
 from itertools import permutations, product
 from pathlib import Path
 from typing import override
@@ -117,6 +117,13 @@ def generate_tests() -> list[tuple[str, MovieDataFromFilename]]:
 
     test_cases.extend(cases_title)
     test_cases.extend(cases_title_year)
+
+    test_cases.extend([                                                        \
+        (new:=filename.replace(" ", s), dc_replace(moviedata, filename=new,
+                                                   basename=Path(new).stem))
+        for filename, moviedata in test_cases
+        for s in [".", "_"]
+    ])
 
     return test_cases
 
