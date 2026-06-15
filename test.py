@@ -4,13 +4,13 @@ from itertools import permutations, product
 from pathlib import Path
 from typing import override
 import unittest
-from median import MovieDataFromFilename, MovieQuality
+from median import MovieDataFromFilename, MovieQuality, MovieScanType
 
 titles = ["Fake Movie Title", "Title"]
 years = [1870, 1990, 2020]
 qualities: list[MovieQuality] = ["BDRemux", "BDRip", "DVDRip", "WEBRip"]
 resolutions = ["720", "1080", "2160"]
-resolution_scans = ["p", "i"]
+resolution_scans = list(MovieScanType)
 extensions = [".mkv", ".avi", ".mp4"]
 random_words = ["DTS-HD MA 5.1", "[TAG]", "[WEIRD TAGS]"]
 
@@ -23,6 +23,8 @@ class QualityOpt():
 @dataclass
 class ResolutionOpt():
     content: str
+    resolution: str
+    scan: MovieScanType | None
 
 
 @dataclass
@@ -38,11 +40,11 @@ def generate_tests() -> list[tuple[str, MovieDataFromFilename]]:
     ]
 
     resolution_opts: list[ResolutionOpt] = [ \
-        ResolutionOpt(v + s)
+        ResolutionOpt(v + s.value, v, s)
         for v in resolutions
         for s in resolution_scans
     ]
-    resolution_opts.extend([ResolutionOpt(v) for v in resolutions])
+    resolution_opts.extend([ResolutionOpt(v, v, None) for v in resolutions])
 
     year_opts = [ \
         (v, [str(v), "(%s)" % v])
@@ -78,13 +80,15 @@ def generate_tests() -> list[tuple[str, MovieDataFromFilename]]:
     ) -> MovieDataFromFilename:
         quality = None
         resolution = None
+        scan = None
 
         for opt in opts:
             match opt:
                 case QualityOpt(content=v):
                     quality = v
-                case ResolutionOpt(content=v):
-                    resolution = v
+                case ResolutionOpt(_, res, scan):
+                    resolution = res
+                    scan = scan
                 case RandomWordsOpt():
                     pass
 
@@ -94,7 +98,8 @@ def generate_tests() -> list[tuple[str, MovieDataFromFilename]]:
                                      title=title,
                                      year=year,
                                      quality=quality,
-                                     resolution=resolution)
+                                     resolution=resolution,
+                                     scan_type=scan)
 
     optionals = [map(QualityOpt, qualities), resolution_opts, random_opts]
     test_cases: list[tuple[str, MovieDataFromFilename]] = [                    \

@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 
 import argparse
+from enum import Enum
 import errno
 import os
 from dataclasses import dataclass
@@ -75,8 +76,11 @@ class ImportCmd:
 MovieQuality = Literal["BDRemux", "BDRip", "WEBDL", "WEBRip", "DVDRip"]
 MovieCodec = Literal["HEVC", "AVC"]
 MovieCodecs: list[MovieCodec] = ["HEVC", "AVC"]
-MovieScanType = Literal["Progressive", "Interlaced"]
-MovieScanTypes: list[MovieScanType] = ["Progressive", "Interlaced"]
+
+
+class MovieScanType(Enum):
+    Progressive = "p"
+    Interlaced = "i"
 
 
 @dataclass
@@ -101,7 +105,7 @@ class MovieDataFromMediainfo:
         return MovieDataFromMediainfo(
             codec=format if format in MovieCodecs else None,
             resolution=(int(width), int(height)),
-            scan_type=scan if scan in MovieScanTypes else None)
+            scan_type=MovieScanType[scan] if scan else None)
 
 
 @dataclass
@@ -112,6 +116,7 @@ class MovieDataFromFilename:
     title: str | None = None
     year: int | None = None
     resolution: str | None = None
+    scan_type: MovieScanType | None = None
     quality: MovieQuality | None = None
     codec: MovieCodec | None = None
 
@@ -137,10 +142,15 @@ class MovieDataFromFilename:
             elif '_' in start:
                 title = start.replace('_', ' ')
 
-        res = re.search(r"\d{3,4}(p|i)?", rest, re.IGNORECASE)
-        if res:
-            rest = rest[:res.start()] + rest[res.end():]
-            res = res.group()
+        res = None
+        scan: MovieScanType | None = None
+        res_m = re.search(r"(?P<RES>\d{3,4})(?P<SCAN>p|i)?", rest,
+                          re.IGNORECASE)
+        if res_m:
+            rest = rest[:res_m.start()] + rest[res_m.end():]
+            res = res_m.group("RES")
+            scan_m = res_m.group("SCAN")
+            scan = MovieScanType(scan_m) if scan_m else None
 
         T = TypeVar("T", bound=str)
 
@@ -172,6 +182,7 @@ class MovieDataFromFilename:
                                      title=title,
                                      year=int(year) if year else None,
                                      resolution=res,
+                                     scan_type=scan,
                                      quality=qual,
                                      codec=codec)
 
@@ -185,37 +196,32 @@ def unlink_movie_variants(original_file: Path, movie_dir: Path):
 
 
 def construct_import_paths(
-        movie_data: MovieDataFromFilename,
-        movie_mediainfo: MovieDataFromMediainfo | None) -> tuple[Path, Path]:
-    if not movie_data.title:
-        movie_dir = movie_data.basename
+        filename: MovieDataFromFilename,
+        mediainfo: MovieDataFromMediainfo | None) -> tuple[Path, Path]:
+    if not filename.title:
+        movie_dir = filename.basename
     else:
-        movie_dir = movie_data.title
+        movie_dir = filename.title
 
-    if movie_data.year:
-        movie_dir += " (%s)" % movie_data.year
+    if filename.year:
+        movie_dir += " (%s)" % filename.year
 
     movie_attrs: list[str] = []
 
-    qual = movie_data.quality
+    qual = filename.quality
     if qual: movie_attrs.append(qual)
 
-    if movie_mediainfo:
-        height = str(movie_mediainfo.resolution[1])
-        match movie_mediainfo.scan_type:
-            case "Progressive":
-                height += "p"
-            case "Interlaced":
-                height += "i"
-            case _:
-                if movie_mediainfo.codec == "HEVC": height += "p"
+    scan_type = mediainfo.scan_type if mediainfo else filename.scan_type
+    codec = mediainfo.codec if mediainfo else filename.codec
+    if not scan_type and codec == "HEVC":
+        scan_type = MovieScanType.Progressive
 
-        movie_attrs.append(height)
-    elif movie_data.resolution:
-        movie_attrs.append(movie_data.resolution)
+    res = str(mediainfo.resolution[1]) if mediainfo else filename.resolution
+    if res and scan_type: res += scan_type.value
+    if res: movie_attrs.append(res)
 
     movie_file = \
-        movie_dir + " - " + " ".join(movie_attrs) + movie_data.extension
+        movie_dir + " - " + " ".join(movie_attrs) + filename.extension
 
     return (Path(movie_dir), Path(movie_file))
 
