@@ -32,6 +32,34 @@ class RandomWordsOpt():
     content: str
 
 
+def map_to_moviedata(
+    filename: str, title: str, year: int,
+    opts: tuple[QualityOpt | ResolutionOpt | RandomWordsOpt, ...]
+) -> MovieDataFromFilename:
+    quality = None
+    resolution = None
+    scan = None
+
+    for opt in opts:
+        match opt:
+            case QualityOpt(content=v):
+                quality = v
+            case ResolutionOpt(_, res, scan):
+                resolution = res
+                scan = scan
+            case RandomWordsOpt():
+                pass
+
+    return MovieDataFromFilename(filename,
+                                 basename=Path(filename).stem,
+                                 extension=Path(filename).suffix,
+                                 title=title,
+                                 year=year,
+                                 quality=quality,
+                                 resolution=resolution,
+                                 scan_type=scan)
+
+
 def generate_tests() -> list[tuple[str, MovieDataFromFilename]]:
     random_opts = [                                                            \
         RandomWordsOpt(" ".join(v))
@@ -73,33 +101,6 @@ def generate_tests() -> list[tuple[str, MovieDataFromFilename]]:
         for year in years
         for ext in extensions
     ]
-
-    def map_to_moviedata(
-        filename: str, title: str, year: int,
-        opts: tuple[QualityOpt | ResolutionOpt | RandomWordsOpt, ...]
-    ) -> MovieDataFromFilename:
-        quality = None
-        resolution = None
-        scan = None
-
-        for opt in opts:
-            match opt:
-                case QualityOpt(content=v):
-                    quality = v
-                case ResolutionOpt(_, res, scan):
-                    resolution = res
-                    scan = scan
-                case RandomWordsOpt():
-                    pass
-
-        return MovieDataFromFilename(filename,
-                                     basename=Path(filename).stem,
-                                     extension=Path(filename).suffix,
-                                     title=title,
-                                     year=year,
-                                     quality=quality,
-                                     resolution=resolution,
-                                     scan_type=scan)
 
     optionals = [map(QualityOpt, qualities), resolution_opts, random_opts]
     test_cases: list[tuple[str, MovieDataFromFilename]] = [                    \
