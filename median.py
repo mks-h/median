@@ -130,7 +130,7 @@ class MovieDataFromFilename:
     filename: str
     basename: str
     extension: str
-    title: str | None = None
+    title: str
     year: int | None = None
     resolution: str | None = None
     scan_type: MovieScanType | None = None
@@ -141,23 +141,31 @@ class MovieDataFromFilename:
     def from_filename(filename: str) -> MovieDataFromFilename:
         basename, ext = os.path.splitext(filename)
 
+        def normalize(string: str) -> str:
+            if not ' ' in string:
+                if '.' in string:
+                    return string.replace('.', ' ')
+                elif '_' in string:
+                    return string.replace('_', ' ')
+
+            return string
+
+
         regex = \
-    r"(?P<START>.*?)[\s\.\_\-]?[\(]?(?P<YEAR>(?:18|19|20)\d{2})[\)]?[\s\.\_\-]?(?P<REST>.*)"
+    r"(?P<TITLE>.*?)[\s\.\_\-]?[\(]?(?P<YEAR>(?:18|19|20)\d{2})[\)]?[\s\.\_\-]?(?P<REST>.*)"
 
         m = re.match(str(regex), basename)
         if not m:
-            return MovieDataFromFilename(filename, basename, ext)
+            return MovieDataFromFilename(filename,
+                                         basename,
+                                         ext,
+                                         title=normalize(basename))
 
-        start = m.group("START")
+        title = m.group("TITLE")
         year = m.group("YEAR")
         rest = m.group("REST")
 
-        title = start
-        if not ' ' in start:
-            if '.' in start:
-                title = start.replace('.', ' ')
-            elif '_' in start:
-                title = start.replace('_', ' ')
+        title = normalize(title)
 
         res = None
         scan: MovieScanType | None = None
@@ -207,10 +215,8 @@ class MovieDataFromFilename:
 def construct_import_paths(
         filename: MovieDataFromFilename,
         mediainfo: MovieDataFromMediainfo | None) -> tuple[Path, Path]:
-    if not filename.title:
-        movie_dir = filename.basename
-    else:
-        movie_dir = filename.title
+
+    movie_dir = filename.title
 
     if filename.year:
         movie_dir += " (%s)" % filename.year
