@@ -142,7 +142,7 @@ class MovieDataFromFilename:
         basename, ext = os.path.splitext(filename)
 
         regex = \
-    r"(?P<START>.*)[\s\.\_\-][\(]?(?P<YEAR>(?:18|19|20)\d{2})[\)]?[\s\.\_\-](?P<REST>.*)"
+    r"(?P<START>.*?)[\s\.\_\-]?[\(]?(?P<YEAR>(?:18|19|20)\d{2})[\)]?[\s\.\_\-]?(?P<REST>.*)"
 
         m = re.match(str(regex), basename)
         if not m:
