@@ -249,6 +249,19 @@ def import_cmd(args: argparse.Namespace):
     cmd.run()
 
 
+def harden_cmd(args: argparse.Namespace):
+    library = Path(args.library)  # pyright: ignore[reportAny]
+    err = Errors(logger)
+    err.add(path_exists(library), "Library path %s is invalid" % library)
+    err.maybe_exit()
+
+    for path in library.rglob("*"):
+        if path.is_symlink() and path.is_file():
+            link = path.readlink()
+            path.unlink()
+            path.hardlink_to(link)
+
+
 def parse_args() -> Args:
     parser = argparse.ArgumentParser(
         description="A media library manager for Jellyfin")
@@ -256,7 +269,7 @@ def parse_args() -> Args:
     subparsers = parser.add_subparsers(required=True)
 
     import_parser = subparsers.add_parser(
-        "import", help="Import media to a Jellyfin library")
+        "import", help="import media to a Jellyfin library")
 
     _ = import_parser.add_argument("library_type",
                                    choices=["movies", "shows"],
@@ -272,6 +285,15 @@ def parse_args() -> Args:
             help="path to the Jellyfin library")
 
     import_parser.set_defaults(func=import_cmd)
+
+    harden_parser = subparsers.add_parser(
+        "harden",
+        help="irreversibly turn symlinks in a Jellyfin library into hardlinks")
+
+    _ = harden_parser.add_argument("library",
+                                   help="path to the Jellyfin library")
+
+    harden_parser.set_defaults(func=harden_cmd)
 
     return cast(Args, parser.parse_args())
 
