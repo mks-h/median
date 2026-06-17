@@ -8,9 +8,10 @@ from dataclasses import dataclass
 from pathlib import Path
 import re
 from subprocess import run
-import sys
 from typing import Callable, Literal, TypeVar, cast
 import logging
+
+from errors import Errors
 
 logger = logging.getLogger(__name__)
 
@@ -38,19 +39,16 @@ class ImportCmd:
         )
 
     def validate_paths_or_exit(self) -> None:
-        exit_code = 0
+        err = Errors(logger)
 
-        if not self.library_path.is_dir():
-            logger.error("The library path is not a directory")
-            exit_code = errno.ENOTDIR
+        err.add(path_exists(self.library_path, dir=True),
+                "Library path %s is invalid" % self.library_path)
 
-        for path in self.content_paths:
-            if not path.exists():
-                logger.error("Media path %s does not exist" % path)
-                exit_code = errno.ENOENT
+        for content_path in self.content_paths:
+            err.add(path_exists(content_path),
+                    "Content path %s doesn't exist" % content_path)
 
-        if exit_code:
-            exit(exit_code)
+        err.maybe_exit()
 
     def unlink_movie(self, original_file: Path, movie_dir: Path):
         variants = [v for v in movie_dir.iterdir() if v.is_file()]
@@ -235,6 +233,14 @@ def construct_import_paths(
         movie_dir + " - " + " ".join(movie_attrs) + filename.extension
 
     return (Path(movie_dir), Path(movie_file))
+
+
+def path_exists(path: Path, dir: bool = False) -> int | None:
+    if not path.exists():
+        return errno.ENOENT
+
+    if dir and not path.is_dir():
+        return errno.ENOTDIR
 
 
 def import_cmd(args: argparse.Namespace):
