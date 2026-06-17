@@ -10,6 +10,9 @@ import re
 from subprocess import run
 import sys
 from typing import Callable, Literal, TypeVar, cast
+import logging
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass
@@ -38,12 +41,12 @@ class ImportCmd:
         exit_code = 0
 
         if not self.library_path.is_dir():
-            print("The library path is not a directory", file=sys.stderr)
+            logger.error("The library path is not a directory")
             exit_code = errno.ENOTDIR
 
         for path in self.content_paths:
             if not path.exists():
-                print("Media path %s does not exist" % path, file=sys.stderr)
+                logger.error("Media path %s does not exist" % path)
                 exit_code = errno.ENOENT
 
         if exit_code:
@@ -77,8 +80,8 @@ class ImportCmd:
         for path in self.content_paths:
             movie_data = MovieDataFromFilename.from_filename(path.name)
             movie_mediainfo = MovieDataFromMediainfo.from_path(path)
-            print(movie_data)
-            print(movie_mediainfo)
+            logger.debug(movie_data)
+            logger.debug(movie_mediainfo)
 
             movie_dir, movie_file = construct_import_paths(
                 movie_data, movie_mediainfo)
@@ -268,6 +271,7 @@ def parse_args() -> Args:
 
 
 def main():
+    logging.basicConfig(level=logging.DEBUG)
     args = parse_args()
     args.func(args)
 
