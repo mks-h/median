@@ -22,14 +22,17 @@ class ImportCmd:
     library_type: Literal["movies", "shows"]
     library_path: Path
     content_paths: list[Path]
+    use_symbolic: bool
 
     @staticmethod
     def from_args(args: argparse.Namespace) -> ImportCmd:
         return ImportCmd(
             library_type=args.library_type,  # pyright: ignore[reportAny]
-            library_path=Path(args.library),  # pyright: ignore[reportAny]
-            content_paths=list(map(Path,
-                                   args.path)))  # pyright: ignore[reportAny]
+            library_path=Path(args.library), # pyright: ignore[reportAny]
+            content_paths= \
+                list(map(Path, args.path)),  # pyright: ignore[reportAny]
+            use_symbolic=args.symbolic       # pyright: ignore[reportAny]
+        )
 
     def validate_paths_or_exit(self) -> None:
         exit_code = 0
@@ -46,6 +49,17 @@ class ImportCmd:
         if exit_code:
             exit(exit_code)
 
+    def unlink_movie(self, original_file: Path, movie_dir: Path):
+        variants = [v for v in movie_dir.iterdir() if v.is_file()]
+
+        links = filter(
+            lambda v: v.is_symlink() and v.readlink().absolute() ==
+            original_file or v.stat().st_ino == original_file.stat().st_ino,
+            variants)
+
+        for file in links:
+            file.unlink()
+
     def link_movie(self, original_file: Path, movie_dir: Path,
                    movie_file: Path):
         library_path = self.library_path.absolute()
@@ -54,8 +68,10 @@ class ImportCmd:
         original_file = original_file.absolute()
 
         movie_dir.mkdir(exist_ok=True)
-        unlink_movie_variants(original_file, movie_dir)
-        if not movie_file.exists(): movie_file.symlink_to(original_file)
+        self.unlink_movie(original_file, movie_dir)
+
+        if self.use_symbolic: movie_file.symlink_to(original_file)
+        else: movie_file.hardlink_to(original_file)
 
     def import_movies(self):
         for path in self.content_paths:
@@ -187,14 +203,6 @@ class MovieDataFromFilename:
                                      codec=codec)
 
 
-def unlink_movie_variants(original_file: Path, movie_dir: Path):
-    links = [v for v in movie_dir.iterdir() if v.is_symlink() and v.is_file()]
-    files_to_unlink = filter(lambda v: v.readlink().absolute() == original_file,
-                             links)
-    for file in files_to_unlink:
-        file.unlink()
-
-
 def construct_import_paths(
         filename: MovieDataFromFilename,
         mediainfo: MovieDataFromMediainfo | None) -> tuple[Path, Path]:
@@ -245,14 +253,14 @@ def parse_args() -> Args:
                                    choices=["movies", "shows"],
                                    help="the type of library used")
 
-    _ = import_parser.add_argument("path",
-                                   nargs="*",
-                                   help="path to the media file or directory")
+    _ = import_parser.add_argument("path", nargs="*",                          \
+            help="path to the media file or directory")
 
-    _ = import_parser.add_argument("-l",
-                                   "--library",
-                                   required=True,
-                                   help="path to the Jellyfin library")
+    _ = import_parser.add_argument("-s", "--symbolic", action="store_true",    \
+            help="make symbolic links instead of hard links")
+
+    _ = import_parser.add_argument("-l", "--library", required=True,           \
+            help="path to the Jellyfin library")
 
     import_parser.set_defaults(func=import_cmd)
 
