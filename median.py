@@ -136,6 +136,7 @@ class MovieDataFromFilename:
     scan_type: MovieScanType | None = None
     quality: MovieQuality | None = None
     codec: MovieCodec | None = None
+    tags: list[str] | None = None
 
     @staticmethod
     def from_filename(filename: str) -> MovieDataFromFilename:
@@ -201,6 +202,14 @@ class MovieDataFromFilename:
             rest = rest[:qual.start()] + rest[qual.end():]
             qual = cast(MovieQuality, qual.lastgroup)
 
+        tags = list(re.finditer(r"\[(.*?)\]", rest))
+        offset = 0
+        for tag in tags:
+            rest = rest[:tag.start() - offset] + rest[tag.end() - offset:]
+            offset = tag.end() - tag.start()
+
+        tags = list(map(lambda v: v.group(1), tags))
+
         return MovieDataFromFilename(filename=filename,
                                      basename=basename,
                                      extension=ext,
@@ -209,7 +218,8 @@ class MovieDataFromFilename:
                                      resolution=res,
                                      scan_type=scan,
                                      quality=qual,
-                                     codec=codec)
+                                     codec=codec,
+                                     tags=tags if tags else None)
 
 
 def construct_import_paths(
