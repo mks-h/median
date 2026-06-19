@@ -129,6 +129,22 @@ def generate_tests() -> list[tuple[str, MovieDataFromFilename]]:
     return test_cases
 
 
+class TestFilenameGeneration(unittest.TestCase):
+
+    def test_generates_only_unique_filenames(self):
+        tests = generate_tests()
+        actual = len(tests)
+        expected = len(set(map(lambda v: v[0], tests)))
+
+        for i, test in enumerate(tests):
+            heap = tests[i + 1:]
+            for v in heap:
+                if test[0] == v[0]:
+                    print(test)
+
+        self.assertEqual(actual, expected)
+
+
 class TestFilenameParsing(unittest.TestCase):
     maxDiff: int | None = None
 
