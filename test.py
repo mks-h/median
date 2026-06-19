@@ -116,7 +116,6 @@ def generate_tests() -> list[tuple[str, MovieDataFromFilename]]:
         for opts in product(*p)
     ]
 
-    test_cases.extend(cases_title)
     test_cases.extend(cases_title_year)
 
     test_cases.extend([                                                        \
@@ -125,6 +124,8 @@ def generate_tests() -> list[tuple[str, MovieDataFromFilename]]:
         for filename, moviedata in test_cases
         for s in [".", "_"]
     ])
+
+    test_cases.extend(cases_title)
 
     return test_cases
 
