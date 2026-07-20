@@ -11,9 +11,22 @@ from subprocess import run
 from typing import Callable, Literal, TypeVar, cast
 import logging
 
-from errors import Errors
-
 logger = logging.getLogger(__name__)
+
+
+class Errors:
+    __errors: list[int] = []
+
+    def add(self, error: int | None, message: str | None):
+        if not error:
+            return None
+
+        self.__errors.append(error)
+        logger.error(message)
+
+    def maybe_exit(self):
+        if len(self.__errors) > 0:
+            exit(self.__errors[-1])
 
 
 @dataclass
@@ -39,7 +52,7 @@ class ImportCmd:
         )
 
     def validate_paths_or_exit(self) -> None:
-        err = Errors(logger)
+        err = Errors()
 
         err.add(path_exists(self.library_path, dir=True),
                 "Library path %s is invalid" % self.library_path)
@@ -267,7 +280,7 @@ def import_cmd(args: argparse.Namespace):
 
 def harden_cmd(args: argparse.Namespace):
     library = Path(args.library)  # pyright: ignore[reportAny]
-    err = Errors(logger)
+    err = Errors()
     err.add(path_exists(library), "Library path %s is invalid" % library)
     err.maybe_exit()
 
