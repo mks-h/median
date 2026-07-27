@@ -12,7 +12,7 @@ qualities: list[MovieQuality] = ["BDRemux", "BDRip", "DVDRip", "WEBRip"]
 resolutions = ["720", "1080", "2160"]
 resolution_scans = list(MovieScanType)
 extensions = [".mkv", ".avi", ".mp4"]
-random_words = ["DTS-HD MA 5.1", "[TAG]", "[WEIRD TAGS]"]
+random_words = ["DTS-HD MA 5.1", "RANDOM"]
 
 
 @dataclass
