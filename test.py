@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
+from collections.abc import Iterable
 from dataclasses import dataclass, replace as dc_replace
 from itertools import permutations, product
 from pathlib import Path
-from typing import override
+from typing import TypeVar, override
 import unittest
 from median import MovieDataFromFilename, MovieQuality, MovieScanType
 
@@ -34,7 +35,7 @@ class RandomWordsOpt():
 
 def map_to_moviedata(
     filename: str, title: str, year: int,
-    opts: tuple[QualityOpt | ResolutionOpt | RandomWordsOpt, ...]
+    opts: Iterable[QualityOpt | ResolutionOpt | RandomWordsOpt]
 ) -> MovieDataFromFilename:
     quality = None
     resolution = None
@@ -60,11 +61,25 @@ def map_to_moviedata(
                                  scan_type=scan)
 
 
+CT = TypeVar("CT")
+NT = TypeVar("NT")
+
+
+def every_combination_of(options: list[CT]) -> Iterable[Iterable[CT]]:
+    return [                                                                   \
+        v
+        for i in range(0, len(options))
+        for v in permutations(options, i + 1)
+    ]
+
+
+def every_number_of(options: Iterable[Iterable[NT]]) -> Iterable[Iterable[NT]]:
+    return list(product(*options))
+
+
 def generate_tests() -> list[tuple[str, MovieDataFromFilename]]:
-    random_opts = [                                                            \
-        RandomWordsOpt(" ".join(v))
-        for i in range(0, len(random_words))
-        for v in permutations(random_words, i + 1)
+    random_opts = [
+        RandomWordsOpt(" ".join(v)) for v in every_combination_of(random_words)
     ]
 
     resolution_opts: list[ResolutionOpt] = [ \
@@ -111,9 +126,8 @@ def generate_tests() -> list[tuple[str, MovieDataFromFilename]]:
         for _year, years in year_opts
         for year in years
         for ext in extensions
-        for i in range(0, len(optionals))
-        for p in permutations(optionals, i + 1)
-        for opts in product(*p)
+        for p in every_combination_of(optionals)
+        for opts in every_number_of(p)
     ]
 
     test_cases.extend(cases_title_year)
