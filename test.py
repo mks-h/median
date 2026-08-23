@@ -12,7 +12,7 @@ years = [1870, 1990, 2020]
 qualities: list[MovieQuality] = ["BDRemux", "BDRip", "DVDRip", "WEBRip"]
 resolutions = ["720", "1080", "2160"]
 resolution_scans = list(MovieScanType)
-extensions = [".mkv", ".avi", ".mp4"]
+extensions = [".mkv", ".avi"]
 random_words = ["DTS-HD MA 5.1", "RANDOM"]
 
 
