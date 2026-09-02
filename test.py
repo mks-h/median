@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+from collections import Counter
 from collections.abc import Iterable
 from dataclasses import dataclass, replace as dc_replace
 from itertools import permutations, product
@@ -179,12 +180,10 @@ class TestFilenameGeneration(unittest.TestCase):
         tests = generate_tests()
         actual = len(tests)
         expected = len(set(map(lambda v: v[0], tests)))
-
-        for i, test in enumerate(tests):
-            heap = tests[i + 1:]
-            for v in heap:
-                if test[0] == v[0]:
-                    print(test)
+        counts = Counter(map(lambda v: v[0], tests))
+        duplicates = [v for v, count in counts.items() if count > 1]
+        for duplicate in duplicates:
+            print(duplicate)
 
         self.assertEqual(actual, expected)
 
