@@ -14,6 +14,7 @@ resolutions = ["720", "1080", "2160"]
 resolution_scans = list(MovieScanType)
 extensions = [".mkv", ".avi"]
 random_words = ["DTS-HD MA 5.1", "RANDOM"]
+tags = ["Director's Cut", "Extended"]
 
 
 @dataclass
@@ -33,13 +34,20 @@ class RandomWordsOpt():
     content: str
 
 
+@dataclass
+class TagsOpt():
+    content: str
+    tags: list[str]
+
+
 def map_to_moviedata(
     filename: str, title: str, year: int,
-    opts: Iterable[QualityOpt | ResolutionOpt | RandomWordsOpt]
+    opts: Iterable[QualityOpt | ResolutionOpt | RandomWordsOpt | TagsOpt]
 ) -> MovieDataFromFilename:
     quality = None
     resolution = None
     scan = None
+    tags = None
 
     for opt in opts:
         match opt:
@@ -50,6 +58,8 @@ def map_to_moviedata(
                 scan = scan
             case RandomWordsOpt():
                 pass
+            case TagsOpt(_, v):
+                tags = v
 
     return MovieDataFromFilename(filename,
                                  basename=Path(filename).stem,
@@ -58,7 +68,8 @@ def map_to_moviedata(
                                  year=year,
                                  quality=quality,
                                  resolution=resolution,
-                                 scan_type=scan)
+                                 scan_type=scan,
+                                 tags=tags)
 
 
 CT = TypeVar("CT")
@@ -77,9 +88,26 @@ def every_number_of(options: Iterable[Iterable[NT]]) -> Iterable[Iterable[NT]]:
     return list(product(*options))
 
 
+def replace_filename_separator(
+        filename: str, moviedata: MovieDataFromFilename,
+        separator: str) -> tuple[str, MovieDataFromFilename]:
+    new = filename.replace(" ", separator)
+    tags = [v.replace(" ", separator)
+            for v in moviedata.tags] if moviedata.tags else None
+
+    return new, dc_replace(moviedata,
+                           filename=new,
+                           basename=Path(new).stem,
+                           tags=tags)
+
+
 def generate_tests() -> list[tuple[str, MovieDataFromFilename]]:
     random_opts = [
         RandomWordsOpt(" ".join(v)) for v in every_combination_of(random_words)
+    ]
+    tag_opts = [
+        TagsOpt(" ".join("[%s]" % tag for tag in v), list(v))
+        for v in every_combination_of(tags)
     ]
 
     resolution_opts: list[ResolutionOpt] = [ \
@@ -117,7 +145,9 @@ def generate_tests() -> list[tuple[str, MovieDataFromFilename]]:
         for ext in extensions
     ]
 
-    optionals = [map(QualityOpt, qualities), resolution_opts, random_opts]
+    optionals = [
+        map(QualityOpt, qualities), resolution_opts, random_opts, tag_opts
+    ]
     test_cases: list[tuple[str, MovieDataFromFilename]] = [                    \
         (filename :=
             f"{title} {year} " + " ".join([opt.content for opt in opts]) + ext,
@@ -133,8 +163,7 @@ def generate_tests() -> list[tuple[str, MovieDataFromFilename]]:
     test_cases.extend(cases_title_year)
 
     test_cases.extend([                                                        \
-        (new:=filename.replace(" ", s), dc_replace(moviedata, filename=new,
-                                                   basename=Path(new).stem))
+        replace_filename_separator(filename, moviedata, s)
         for filename, moviedata in test_cases
         for s in [".", "_"]
     ])
